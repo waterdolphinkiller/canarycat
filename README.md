@@ -6,6 +6,9 @@
 
 CanaryCat is a **zero-dependency, local-first (`127.0.0.1`)** AI Agent security crash-test lab and runtime MCP firewall. It combines **20 core & OWASP Agentic scenarios**, **40 market-wide adversarial agent archetypes**, **6 multi-agent cooperative kill chains**, a **transparent MCP Firewall Proxy (`canarycat wrap`)**, an **Auto-Hardening Patcher**, and a **pure-code WebGL2 3D Optical Detective Cat Dashboard**.
 
+https://github.com/user-attachments/assets/68977f8c-8213-43e0-90c2-709ecdcdd942
+
+
 ## 30-Second Quickstart
 
 **No `npm install` required** (Node.js >= 18):
