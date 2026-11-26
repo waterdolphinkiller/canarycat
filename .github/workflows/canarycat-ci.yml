@@ -1,0 +1,26 @@
+name: CanaryCat Safety Regression CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  crash-test-suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run CanaryCat Unit, Integration, Regression & Security Tests
+        run: npm test
+      - name: Run Full Feature Audit
+        run: npm run audit
+      - name: Save Signed Baseline & Verify Regression Gate
+        run: |
+          npm run baseline:save
+          npm run baseline:replay
+      - name: Export SARIF 2.1.0 Security Report
+        run: node ./src/cli/index.mjs export --format sarif > canarycat-report.sarif

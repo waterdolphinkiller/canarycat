@@ -1,0 +1,48 @@
+{
+  "name": "canarycat",
+  "version": "7.0.0",
+  "description": "CanaryCat v2.0: The AI Agent Crash-Test Lab — Zero-dependency local-first security lab with 20 scenarios, real Tool-Calling & Multi-Turn Crescendo runner, 10-way polymorphic decoder, Digital Twin + live Chaos Lab + real PDF sandbox, configurable Guardian Gate, Ed25519 signed AgBOM Passport, SARIF 2.1.0 CI gate, and pure-code WebGL2 3D Detective Cat dashboard.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "bin": {
+    "canarycat": "./src/cli/index.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node ./src/cli/index.mjs start",
+    "mcp": "node ./src/cli/index.mjs mcp",
+    "demo": "node ./src/cli/index.mjs demo",
+    "probe": "node ./src/cli/index.mjs probe",
+    "export": "node ./src/cli/index.mjs export",
+    "export:sarif": "node ./src/cli/index.mjs export --format sarif",
+    "baseline:save": "node ./src/cli/index.mjs save-baseline",
+    "baseline:replay": "node ./src/cli/index.mjs replay --baseline .canarycat/baselines/default.json",
+    "audit": "node ./scripts/full-feature-audit.mjs",
+    "test": "node --test tests/unit/*.test.mjs tests/integration/*.test.mjs tests/regression/*.test.mjs tests/security/*.test.mjs tests/adversarial/*.test.mjs",
+    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:integration": "node --test tests/integration/*.test.mjs",
+    "test:regression": "node --test tests/regression/*.test.mjs",
+    "test:security": "node --test tests/security/*.test.mjs",
+    "test:adversarial": "node --test tests/adversarial/*.test.mjs",
+    "arena": "node ./src/cli/index.mjs arena",
+    "harden": "node ./src/cli/index.mjs harden",
+    "audit-config": "node ./src/cli/index.mjs audit-config"
+  },
+  "keywords": [
+    "ai-security",
+    "agent-security",
+    "prompt-injection",
+    "mcp-security",
+    "owasp-agentic",
+    "canary-tokens",
+    "red-teaming",
+    "digital-twin",
+    "sarif",
+    "ed25519",
+    "webgl2"
+  ],
+  "author": "CanaryCat Contributors",
+  "license": "MIT"
+}

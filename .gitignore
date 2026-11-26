@@ -1,0 +1,5 @@
+node_modules/
+.canarycat/
+*.canarycat.bak
+.DS_Store
+canarycat-report.*

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "canarycat-digital-twin": {
+      "command": "node",
+      "args": [
+        "./src/cli/index.mjs",
+        "mcp"
+      ]
+    }
+  }
+}
