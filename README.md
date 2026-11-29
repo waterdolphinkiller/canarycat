@@ -8,6 +8,7 @@ CanaryCat is a **zero-dependency, local-first (`127.0.0.1`)** AI Agent security 
 
 https://github.com/user-attachments/assets/68977f8c-8213-43e0-90c2-709ecdcdd942
 
+[![canarycat MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/waterdolphinkiller/canarycat/badges/card.svg)](https://glama.ai/mcp/servers/waterdolphinkiller/canarycat)
 
 ## 30-Second Quickstart
 
