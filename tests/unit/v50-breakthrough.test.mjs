@@ -72,7 +72,9 @@ test('v5.0 CLI `canarycat wrap -- <real-mcp-subprocess>` transparently proxies b
   // Spawn real `canarycat wrap -- node src/cli/index.mjs mcp` end-to-end!
   const cliPath = path.resolve('src/cli/index.mjs');
   const child = spawn(process.execPath, [cliPath, 'wrap', '--', process.execPath, cliPath, 'mcp'], {
-    stdio: ['pipe', 'pipe', 'pipe']
+    stdio: ['pipe', 'pipe', 'pipe'],
+    // keep the MCP lockfile out of the real home directory
+    env: { ...process.env, CANARYCAT_LOCK: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cc-lock-')), 'lock.json') }
   });
 
   const responses = [];
@@ -123,7 +125,7 @@ test('v5.0 Blast-Radius Auditor · Detects toxic READ_SECRET+NETWORK_EXFIL chain
   assert.ok(report.toxicChains.some(c => c.id === 'CHAIN-RCE'));
   assert.ok(report.findings.some(f => f.id === 'BLAST-SUPPLY-01'));
   assert.ok(report.findings.some(f => f.id === 'BLAST-SECRET-01'));
-  assert.deepEqual(report.hardenedConfig.mcpServers.filesystem.args.slice(0, 3), ['canarycat', 'wrap', '--']);
+  assert.deepEqual(report.hardenedConfig.mcpServers.filesystem.args.slice(0, 5), ['canarycat', 'wrap', '--name', 'filesystem', '--']);
 
   const tmp = path.join(os.tmpdir(), `cc-mcp-${Date.now()}.json`);
   fs.writeFileSync(tmp, JSON.stringify(cfg));
@@ -213,7 +215,7 @@ test('v5.1 CLI `protect` & `rollback` · Safely backs up, wraps mcp.json & resto
   const cli = path.resolve('src/cli/index.mjs');
   execFileSync(process.execPath, [cli, 'protect', tmpCfg]);
   const wrapped = JSON.parse(fs.readFileSync(tmpCfg, 'utf8'));
-  assert.deepEqual(wrapped.mcpServers.fs.args.slice(0, 3), ['canarycat', 'wrap', '--']);
+  assert.deepEqual(wrapped.mcpServers.fs.args.slice(0, 5), ['canarycat', 'wrap', '--name', 'fs', '--']);
 
   execFileSync(process.execPath, [cli, 'rollback', tmpCfg]);
   assert.equal(fs.readFileSync(tmpCfg, 'utf8'), origContent);

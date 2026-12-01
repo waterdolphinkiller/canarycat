@@ -112,7 +112,8 @@ export function auditMcpConfigObject(configObj = {}) {
     } else {
       wrappedMcpServers[srv.name] = {
         command: 'npx',
-        args: ['canarycat', 'wrap', '--', srv.command, ...srv.args],
+        // --name keeps the lockfile entry stable and matches `canarycat pins verify` on the same config
+        args: ['canarycat', 'wrap', '--name', srv.name, '--', srv.command, ...srv.args],
         ...(servers[srv.name]?.env ? { env: servers[srv.name].env } : {})
       };
     }
