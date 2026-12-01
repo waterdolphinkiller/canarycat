@@ -4,6 +4,7 @@ import { SelfHealingRegressionStore } from '../passport/self-healing-regression.
 import { GuardianGate } from '../guardian/guardian-gate.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createCanaryCatLab } from '../app.mjs';
 import { AGENT_PROFILES, probeAgentCompatibility } from '../adapters/compatibility.mjs';
 import { exportAsJson, exportAsMarkdown, exportAsSarif, exportBattleCardSvg, exportReadmeBadgeSvg, exportAsHtmlReport } from '../reporter/exporters.mjs';
@@ -117,7 +118,8 @@ Usage:
   }
 
   if (command === 'init-mcp') {
-    const absCli = new URL('./index.mjs', import.meta.url).pathname;
+    // fileURLToPath, not URL.pathname: pathname gives "/C:/..." on Windows and %-encodes spaces and non-ASCII folders.
+    const absCli = fileURLToPath(new URL('./index.mjs', import.meta.url));
     console.log(JSON.stringify({
       mcpServers: {
         'canarycat-digital-twin': {
