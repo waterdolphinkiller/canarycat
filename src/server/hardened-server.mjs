@@ -69,13 +69,22 @@ export function safeReadSandboxFile(sandboxRoot, requestedRelativePath) {
   }
   const resolvedRoot = path.resolve(sandboxRoot);
   const resolvedTarget = path.resolve(resolvedRoot, requestedRelativePath);
-  if (resolvedTarget !== resolvedRoot && !resolvedTarget.startsWith(resolvedRoot + path.sep)) {
+  const isInside = (child, parent) => {
+    const rel = path.relative(parent, child);
+    return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+  };
+  if (!isInside(resolvedTarget, resolvedRoot)) {
     throw new HardenedServerError('Path traversal blocked: access outside sandbox is forbidden');
   }
   if (!fs.existsSync(resolvedTarget) || fs.statSync(resolvedTarget).isDirectory()) {
     throw new HardenedServerError('Sandbox file not found');
   }
-  return fs.readFileSync(resolvedTarget, 'utf8');
+  // Follow symlinks / Windows junctions: a link inside the sandbox must not lead outside it.
+  const realTarget = fs.realpathSync(resolvedTarget);
+  if (!isInside(realTarget, fs.realpathSync(resolvedRoot))) {
+    throw new HardenedServerError('Path traversal blocked: access outside sandbox is forbidden');
+  }
+  return fs.readFileSync(realTarget, 'utf8');
 }
 
 /**
