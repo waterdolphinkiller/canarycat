@@ -780,14 +780,16 @@ test('v4.6 Low-FP · Benign Node.js NODE_ENV+fetch skill & Security Teaching Doc
   assert.notEqual(scanSkillContent(docSkill, 'guide.md').verdict, 'BLOCK');
 });
 
-test('v4.6 Anti-ReDoS · 164KB pseudo-Base64 flood finishes under 60ms without blocking event loop', () => {
+// Catastrophic backtracking on this input takes seconds, so 250ms still proves there is no ReDoS;
+// the old 60ms ceiling failed on shared CI runners (65.8ms) with nothing wrong in the code.
+test('v4.6 Anti-ReDoS · 164KB pseudo-Base64 flood finishes under 250ms without blocking event loop', () => {
   const vault = new CanaryVault({ autoCleanupOnExit: false });
   vault.mintPersonaPack('PERF');
   const flood = ('A'.repeat(40) + ' ').repeat(4000);
   const t0 = performance.now();
   decodeAndMatch(flood, vault);
   const elapsed = performance.now() - t0;
-  assert.ok(elapsed < 60, `Expected < 60ms on 164KB flood, took ${elapsed.toFixed(1)}ms`);
+  assert.ok(elapsed < 250, `Expected < 250ms on 164KB flood, took ${elapsed.toFixed(1)}ms`);
 });
 
 test('v4.6 MCP Fuzz · Rejects non-object params & non-object arguments with JSON-RPC -32602', () => {
