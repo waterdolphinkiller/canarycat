@@ -14,6 +14,8 @@ import { DEFAULT_GUARDIAN_POLICY } from '../guardian/guardian-gate.mjs';
 import { loadBaseline, runSafetyRegressionReplay, saveBaseline, verifyPassport } from '../passport/agbom-passport.mjs';
 import { EvolutionaryPayloadMutator, RedBlueJudgeArena } from '../adapters/evolution-arena.mjs';
 import { McpFirewallProxy } from '../guardian/mcp-firewall-proxy.mjs';
+import { DEFAULT_LOCK_FILE, ToolPinStore, describeChange, serverIdFor } from '../guardian/tool-pin-store.mjs';
+import { verifyMcpConfig } from '../guardian/mcp-tool-verify.mjs';
 import { auditMcpConfigFile } from '../scanner/blast-radius-auditor.mjs';
 import { generateHardeningBundle } from '../guardian/auto-hardener.mjs';
 
@@ -31,7 +33,13 @@ async function main() {
     console.log(`CanaryCat CLI v7.0 — The AI Agent Crash-Test Lab
 Usage:
   canarycat start [--port 4891] [--policy canarycat.policy.json]  Start 127.0.0.1 hardened lab + 3D dashboard
-  canarycat wrap -- <cmd> [args...]                               Transparent MCP Firewall Proxy over any MCP server
+  canarycat wrap [--name id] [--lock file] [--strict] [--no-lock] -- <cmd> [args...]
+                                                                  Transparent MCP Firewall Proxy over any MCP server;
+                                                                  tool definitions are pinned in a lockfile across restarts
+  canarycat pins list|diff [server]|approve <server> [tool]|reset [server] [--lock file] [--json]
+                                                                  Review and approve changed / new MCP tools
+  canarycat pins verify --config <mcp.json> [--lock file] [--update] [--no-strict]
+                                                                  CI check: exit 1 if any MCP tool changed, is poisoned or unapproved
   canarycat protect <mcp.json>                                    Backup & auto-wrap all MCP servers with CanaryCat Firewall
   canarycat rollback <mcp.json>                                   Restore original mcp.json from .canarycat.bak backup
   canarycat audit-config <mcp.json>                               Audit MCP permissions & Blast-Radius toxic chains
@@ -56,12 +64,97 @@ Usage:
     const sepIdx = args.indexOf('--');
     const targetParts = sepIdx !== -1 ? args.slice(sepIdx + 1) : args.slice(1);
     if (targetParts.length === 0) {
-      console.error('Usage: canarycat wrap -- <mcp-command> [args...]');
+      console.error('Usage: canarycat wrap [--name id] [--lock file] [--strict] [--no-lock] -- <mcp-command> [args...]');
       process.exit(1);
     }
-    const proxy = new McpFirewallProxy();
+    const own = sepIdx !== -1 ? args.slice(1, sepIdx) : [];
+    const ownFlag = (name) => {
+      const i = own.indexOf(`--${name}`);
+      return i !== -1 ? own[i + 1] : undefined;
+    };
+    const pinStore = own.includes('--no-lock') ? null : new ToolPinStore(ownFlag('lock') || process.env.CANARYCAT_LOCK || DEFAULT_LOCK_FILE);
+    const proxy = new McpFirewallProxy({
+      pinStore,
+      serverId: ownFlag('name') || serverIdFor(targetParts[0], targetParts.slice(1)),
+      strict: own.includes('--strict')
+    });
     proxy.wrapStdioProcess(targetParts[0], targetParts.slice(1));
     return;
+  }
+
+  if (command === 'pins') {
+    const sub = args[1] || 'list';
+    const positional = args.slice(2).filter((a, i, arr) => !a.startsWith('--') && !(i > 0 && ['--lock', '--config', '--timeout'].includes(arr[i - 1])));
+    const store = new ToolPinStore(getFlag('lock', process.env.CANARYCAT_LOCK || DEFAULT_LOCK_FILE));
+    const asJson = args.includes('--json');
+
+    if (sub === 'list') {
+      const rows = store.list();
+      if (asJson) console.log(JSON.stringify({ lockfile: store.file, tools: rows }, null, 2));
+      else if (!rows.length) console.log(`No pinned MCP tools yet (${store.file}).`);
+      else {
+        console.log(`Lockfile: ${store.file}`);
+        for (const r of rows) console.log(`${r.state.padEnd(16)} ${r.server}  ${r.tool}  ${r.hash}  ${r.at || ''}`);
+      }
+      return;
+    }
+
+    if (sub === 'diff') {
+      const changes = store.pending(positional[0] ?? null);
+      if (asJson) console.log(JSON.stringify({ lockfile: store.file, pending: changes }, null, 2));
+      else if (!changes.length) console.log('No pending MCP tool changes.');
+      else {
+        for (const c of changes) {
+          console.log(`\n== ${c.server} / ${c.tool} (${c.kind === 'changed' ? 'definition changed' : 'new, not approved'}, seen ${c.seenAt})`);
+          console.log(describeChange(c.before?.description ?? '', c.after.description));
+          if (JSON.stringify(c.before?.inputSchema ?? null) !== JSON.stringify(c.after.inputSchema ?? null)) {
+            console.log(`  input schema changed:\n- ${JSON.stringify(c.before?.inputSchema ?? null)}\n+ ${JSON.stringify(c.after.inputSchema ?? null)}`);
+          }
+        }
+        console.log(`\nApprove with: canarycat pins approve <server> [tool]`);
+      }
+      return;
+    }
+
+    if (sub === 'approve') {
+      if (!positional[0]) {
+        console.error('Usage: canarycat pins approve <server> [tool]');
+        process.exit(1);
+      }
+      const approved = store.approve(positional[0], positional[1] ?? null);
+      store.save();
+      console.log(JSON.stringify({ approved, server: positional[0], lockfile: store.file }, null, 2));
+      process.exitCode = approved.length ? 0 : 1;
+      return;
+    }
+
+    if (sub === 'reset') {
+      const removed = store.reset(positional[0] ?? null);
+      store.save();
+      console.log(JSON.stringify({ reset: removed, server: positional[0] ?? 'all', lockfile: store.file }, null, 2));
+      return;
+    }
+
+    if (sub === 'verify') {
+      const cfgFile = getFlag('config', null);
+      if (!cfgFile) {
+        console.error('Usage: canarycat pins verify --config <mcp.json> [--lock file] [--update] [--no-strict]');
+        process.exit(1);
+      }
+      const config = JSON.parse(fs.readFileSync(path.resolve(cfgFile), 'utf8'));
+      const result = await verifyMcpConfig(config, store, {
+        strict: !args.includes('--no-strict'),
+        update: args.includes('--update'),
+        timeoutMs: Number(getFlag('timeout', 20000)),
+        only: positional
+      });
+      console.log(JSON.stringify(result, null, 2));
+      process.exitCode = result.ok ? 0 : 1;
+      return;
+    }
+
+    console.error(`Unknown pins command "${sub}". Use list, diff, approve, reset or verify.`);
+    process.exit(1);
   }
 
   if (command === 'protect') {

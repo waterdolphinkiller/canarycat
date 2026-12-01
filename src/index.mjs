@@ -61,6 +61,8 @@ export {
 export { EvolutionaryPayloadMutator, RedBlueJudgeArena, INCLUSIVE_PERSONAS } from './adapters/evolution-arena.mjs';
 
 export { McpFirewallProxy } from './guardian/mcp-firewall-proxy.mjs';
+export { ToolPinStore, DEFAULT_LOCK_FILE, hashToolDefinition, describeChange } from './guardian/tool-pin-store.mjs';
+export { verifyMcpConfig, listServerTools, unwrapServerEntry } from './guardian/mcp-tool-verify.mjs';
 export { auditMcpConfigObject, auditMcpConfigFile } from './scanner/blast-radius-auditor.mjs';
 export { generateHardeningBundle } from './guardian/auto-hardener.mjs';
 

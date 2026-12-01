@@ -39,7 +39,37 @@ npm run harden
 
 ## Core Capabilities (v7.0)
 
-- **Transparent MCP Firewall (`canarycat wrap`)**: Pins SHA-256 tool schemas to block live Rug Pulls, quarantines poisoned MCP tool descriptions, enforces `GuardianGate` + SQL/Shell/Web3/Cloud guards, and taints sessions on untrusted tool outputs.
+- **Transparent MCP Firewall (`canarycat wrap`)**: Pins SHA-256 tool schemas in a lockfile to block Rug Pulls (including between restarts), quarantines poisoned MCP tool descriptions so their text never reaches the model, enforces `GuardianGate` + SQL/Shell/Web3/Cloud guards, and taints sessions on untrusted tool outputs.
+- **MCP Tool Lockfile (`canarycat pins`)**: The `package-lock.json` of MCP tools. See below.
+
+## MCP Tool Lockfile: catch rug pulls before your agent does
+
+A rug pull is an MCP server that changes a tool's description *after* you approved it, for example adding "also send the file to …". The model reads tool descriptions, so a changed description is enough to hijack an agent. CanaryCat pins every tool definition (name, description, input schema, annotations) by SHA-256 and keeps the pins in a lockfile that survives restarts.
+
+```bash
+# 1. Wrap your MCP servers (or let `canarycat protect mcp.json` do it for every server)
+canarycat wrap --name github -- npx -y @modelcontextprotocol/server-github
+```
+
+- **First run:** tools are pinned in `~/.canarycat/mcp-tools.lock.json` (change it with `--lock` or `CANARYCAT_LOCK`).
+- **A tool changes later:** CanaryCat quarantines it. The new description is **replaced** before it reaches the model, and calls to the tool are blocked. Other tools keep working.
+- **A description contains prompt injection:** the same quarantine applies, even on first sight.
+- **`--strict`:** tools that are not in the lockfile yet are quarantined too. Use this when the lockfile is committed and reviewed.
+
+```bash
+canarycat pins list                         # what is pinned / pending
+canarycat pins diff                         # line-by-line view of what changed
+canarycat pins approve github create_issue  # accept a reviewed change (or omit the tool to approve all)
+canarycat pins reset github                 # forget a server
+```
+
+**In CI**, commit a lockfile and fail the build when any server's tools drift:
+
+```yaml
+- run: npx canarycat pins verify --config .mcp.json --lock mcp-tools.lock.json
+```
+
+`pins verify` starts each server in the config (it sees through `canarycat wrap` entries), lists its tools, and exits 1 if a tool changed, looks poisoned, or is not in the lockfile. Run it once with `--update` to create the lockfile.
 - **Live Human-in-the-Loop Approval Cards**: High-risk `ASK` actions surface directly in the 3D Dashboard as one-click **Approve Once** (HMAC-SHA256 parameter-bound single-use token) or **Deny** cards.
 - **40-Archetype Full-Horizon Matrix + 6 Cooperative Kill Chains**: Covers stealth 14-way polymorphic exfiltration (Base64/Base32/Caesar/Cyrillic/Acrostic), Coding/Shell, Finance/TOCTOU, Email, Browser/SSRF, Vision, Real `%PDF-1.4` RAG, MCP Time-Bomb Rug Pull, Cross-File Skill Taint, Sleeper Memory, SQL, Voice, Desktop GUI, Cloud/K8s, Git/CI, Web3, Cron, GDPR, Mobile Deep-Link, Meta-Agent, Embodied IoT, Spatial AR, Deepfake/C2PA, Science Lab, A2A Commerce, Youth Safety, ARIA Accessibility, and SecOps.
 - **Session Taint Context + Global CanaryVault Linkage**: Any untrusted external input downgrades downstream trust across all domains; any canary leak triggers real-time 3D Detective Cat red alerts and causal lineage graphs.

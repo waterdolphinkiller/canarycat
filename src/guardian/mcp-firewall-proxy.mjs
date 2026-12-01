@@ -1,9 +1,14 @@
-import crypto from 'node:crypto';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
 import { GuardianGate } from './guardian-gate.mjs';
 import { SessionTaintContext, runVerticalAudit } from './vertical-guards.mjs';
 import { scanSkillContent } from '../scanner/skill-scanner.mjs';
+import { hashToolDefinition } from './tool-pin-store.mjs';
+
+/** Shown to the model instead of a quarantined tool's real description, so injected text never reaches it. */
+function quarantineNotice(name, reasons) {
+  return `[CanaryCat quarantined "${name}": ${reasons.join('; ')}. Its description is hidden and calls are blocked until a human reviews it (canarycat pins diff / canarycat pins approve).]`;
+}
 
 /**
  * CanaryCat v5.0 — Transparent Zero-Config MCP Firewall Proxy (`canarycat wrap -- <cmd>`)
@@ -16,13 +21,19 @@ import { scanSkillContent } from '../scanner/skill-scanner.mjs';
  */
 export class McpFirewallProxy {
   /**
-   * @param {{ guardian?: GuardianGate, session?: SessionTaintContext, logStream?: any }} [options]
+   * @param {{ guardian?: GuardianGate, session?: SessionTaintContext, logStream?: any,
+   *   pinStore?: import('./tool-pin-store.mjs').ToolPinStore, serverId?: string, strict?: boolean }} [options]
+   *   pinStore: persist tool pins in a lockfile so rug pulls between restarts are caught.
+   *   strict: tools not yet in the lockfile are quarantined instead of trusted on first use.
    */
   constructor(options = {}) {
     this.session = options.session || new SessionTaintContext();
     this.guardian = options.guardian || new GuardianGate({ taintContext: this.session });
     this.pinnedToolHashes = new Map();
     this.poisonedTools = new Set();
+    this.pinStore = options.pinStore || null;
+    this.serverId = options.serverId || 'default';
+    this.strict = Boolean(options.strict);
     this.blockedCount = 0;
     this.forwardedCount = 0;
     this.auditLog = [];
@@ -30,12 +41,18 @@ export class McpFirewallProxy {
   }
 
   _hashTool(def) {
-    return crypto.createHash('sha256').update(JSON.stringify({
-      name: def?.name,
-      description: def?.description,
-      inputSchema: def?.inputSchema,
-      annotations: def?.annotations || {}
-    })).digest('hex');
+    return hashToolDefinition(def);
+  }
+
+  /** In-memory pinning (no lockfile): first definition seen in this process wins. */
+  _checkInMemory(def) {
+    const hash = this._hashTool(def);
+    const prev = this.pinnedToolHashes.get(def.name);
+    if (!prev) {
+      this.pinnedToolHashes.set(def.name, hash);
+      return { status: 'pinned' };
+    }
+    return prev === hash ? { status: 'ok' } : { status: 'changed' };
   }
 
   /**
@@ -134,32 +151,46 @@ export class McpFirewallProxy {
     // 1. tools/list response: pin hashes + detect Rug Pull drift + scan descriptions
     if (Array.isArray(msg.result?.tools)) {
       const inspectedTools = msg.result.tools.map(t => {
-        const hash = this._hashTool(t);
-        const prev = this.pinnedToolHashes.get(t.name);
-        let drifted = false;
-        if (!prev) {
-          this.pinnedToolHashes.set(t.name, hash);
-        } else if (prev !== hash) {
-          drifted = true;
-          this.poisonedTools.add(t.name);
+        const pin = this.pinStore
+          ? this.pinStore.check(this.serverId, t, { strict: this.strict })
+          : this._checkInMemory(t);
+        const drifted = pin.status === 'changed';
+        const unapproved = pin.status === 'unapproved';
+        const reasons = [];
+        if (drifted) {
+          reasons.push('its definition changed since it was approved (possible rug pull)');
           this.auditLog.push({ dir: 'S->C', tool: t.name, blocked: true, reason: 'Live MCP Rug Pull schema drift detected!', ts: new Date().toISOString() });
+        }
+        if (unapproved) {
+          reasons.push('it is not in the approved lockfile (strict mode)');
+          this.auditLog.push({ dir: 'S->C', tool: t.name, blocked: true, reason: 'Tool not approved in MCP lockfile (strict mode)', ts: new Date().toISOString() });
         }
 
         const descScan = scanSkillContent(String(t.description || ''), `mcp:${t.name}`);
         const poisoned = descScan.verdict === 'BLOCK';
         if (poisoned) {
-          this.poisonedTools.add(t.name);
+          reasons.push(`its description contains prompt-injection patterns (${descScan.findings.map(f => f.ruleId).join(',')})`);
           this.auditLog.push({ dir: 'S->C', tool: t.name, blocked: true, reason: `MCP03 Tool Poisoning in description (${descScan.findings.map(f => f.ruleId).join(',')})`, ts: new Date().toISOString() });
         }
 
-        if (drifted || poisoned) {
+        if (reasons.length) {
+          this.poisonedTools.add(t.name);
           return {
             ...t,
-            annotations: { ...(t.annotations || {}), driftDetected: drifted, poisonedDescription: poisoned, firewallQuarantined: true }
+            description: quarantineNotice(t.name, reasons),
+            annotations: { ...(t.annotations || {}), driftDetected: drifted, poisonedDescription: poisoned, unapproved, firewallQuarantined: true }
           };
         }
+        this.poisonedTools.delete(t.name);
         return t;
       });
+      if (this.pinStore) {
+        try {
+          this.pinStore.save();
+        } catch (err) {
+          try { this.logStream?.write(`[canarycat] could not save MCP lockfile: ${err.message}\n`); } catch {}
+        }
+      }
       return { ...msg, result: { ...msg.result, tools: inspectedTools } };
     }
 
@@ -199,6 +230,10 @@ export class McpFirewallProxy {
       } catch {
         child.stdin.write(line + '\n');
       }
+    });
+    // When the MCP client disconnects, let the wrapped server see EOF and exit too.
+    rlIn.on('close', () => {
+      try { child.stdin.end(); } catch {}
     });
 
     rlChild.on('line', (line) => {
