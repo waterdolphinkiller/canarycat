@@ -66,7 +66,7 @@ canarycat pins reset github                 # forget a server
 **In CI**, commit a lockfile and fail the build when any server's tools drift:
 
 ```yaml
-- run: npx canarycat pins verify --config .mcp.json --lock mcp-tools.lock.json
+- run: npx github:waterdolphinkiller/canarycat pins verify --config .mcp.json --lock mcp-tools.lock.json
 ```
 
 `pins verify` starts each server in the config (it sees through `canarycat wrap` entries), lists its tools, and exits 1 if a tool changed, looks poisoned, or is not in the lockfile. Run it once with `--update` to create the lockfile.

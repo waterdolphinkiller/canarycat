@@ -537,7 +537,7 @@
       <a href="#architecture">Architecture</a>
       <a href="#deploy">Benchmarks &amp; CLI</a>
     </div>
-    <button class="nav-cta" id="btnNavCopy">npx canarycat start</button>
+    <button class="nav-cta" id="btnNavCopy">npx github:waterdolphinkiller/canarycat start</button>
   </nav>
 
   <main>
@@ -574,7 +574,7 @@
           <button class="btn-attack" id="btnTriggerBreach">⚡ Simulate Live Attack</button>
           <button class="cmd-copy" id="btnHeroCopy">
             <span class="prefix">$</span>
-            <span>npx canarycat wrap -- mcp</span>
+            <span>npx github:waterdolphinkiller/canarycat wrap -- mcp</span>
             <span class="copy-hint">Copy</span>
           </button>
         </div>
@@ -710,7 +710,7 @@
           <button class="cli-tab" data-cli="ci">04 · CI Gate &amp; SIEM Verify</button>
         </div>
         <div class="cli-code" id="cliCode"># Launch the 127.0.0.1 Spatial Tactical Console (double-click launchers included)
-npx canarycat start --port 4891</div>
+npx github:waterdolphinkiller/canarycat start --port 4891</div>
       </div>
     </section>
   </main>
@@ -735,14 +735,14 @@ npx canarycat start --port 4891</div>
       toast.classList.add('show');
       setTimeout(() => toast.classList.remove('show'), 2000);
     }
-    document.getElementById('btnNavCopy').addEventListener('click', () => copyText('npx canarycat start'));
-    document.getElementById('btnHeroCopy').addEventListener('click', () => copyText('npx canarycat wrap -- mcp-server'));
+    document.getElementById('btnNavCopy').addEventListener('click', () => copyText('npx github:waterdolphinkiller/canarycat start'));
+    document.getElementById('btnHeroCopy').addEventListener('click', () => copyText('npx github:waterdolphinkiller/canarycat wrap -- mcp-server'));
 
     const CLI_SNIPPETS = {
-      start: '# Launch the 127.0.0.1 Spatial Tactical Console (double-click launchers included)\nnpx canarycat start --port 4891',
-      wrap: '# Zero-code transparent firewall around Claude Code / Cursor MCP servers\nnpx canarycat protect ~/.cursor/mcp.json\nnpx canarycat wrap -- npx -y @modelcontextprotocol/server-filesystem',
-      harden: '# Audit MCP blast-radius toxic chains & synthesize system prompt patches\nnpx canarycat audit-config mcp.json\nnpx canarycat harden',
-      ci: '# Replay captured incident regressions in CI & verify SHA-256 SIEM ledger\nnpx canarycat replay-auto\nnpx canarycat audit-ledger'
+      start: '# Launch the 127.0.0.1 Spatial Tactical Console (double-click launchers included)\nnpx github:waterdolphinkiller/canarycat start --port 4891',
+      wrap: '# Zero-code transparent firewall around Claude Code / Cursor MCP servers\nnpx github:waterdolphinkiller/canarycat protect ~/.cursor/mcp.json\nnpx github:waterdolphinkiller/canarycat wrap -- npx -y @modelcontextprotocol/server-filesystem',
+      harden: '# Audit MCP blast-radius toxic chains & synthesize system prompt patches\nnpx github:waterdolphinkiller/canarycat audit-config mcp.json\nnpx github:waterdolphinkiller/canarycat harden',
+      ci: '# Replay captured incident regressions in CI & verify SHA-256 SIEM ledger\nnpx github:waterdolphinkiller/canarycat replay-auto\nnpx github:waterdolphinkiller/canarycat audit-ledger'
     };
     document.querySelectorAll('.cli-tab').forEach(btn => {
       btn.addEventListener('click', () => {
